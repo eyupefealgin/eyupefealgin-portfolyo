@@ -1703,9 +1703,13 @@ function openOverlay(title, controls, livesText){
   gScore.textContent    = '';
   gMsg.textContent      = '';
   gOverlay.classList.add('active');
-  // canvas çizim tamponunu GERÇEK görünen boyuta ayarla (mobil dokunmatik çubuk dahil)
-  gCanvas.width  = gCanvas.clientWidth  || window.innerWidth;
-  gCanvas.height = gCanvas.clientHeight || (window.innerHeight - 72);
+  // canvas çizim tamponu — gerçek görünen boyut, ama PERFORMANS için çözünürlük sınırlı
+  // (zayıf GPU / yazılım render için: büyük ekranda daha az piksel çizilir, CSS ekrana büyütür)
+  const _cw = gCanvas.clientWidth  || window.innerWidth;
+  const _ch = gCanvas.clientHeight || (window.innerHeight - 72);
+  const _s  = Math.min(1, 1280 / _cw);
+  gCanvas.width  = Math.max(320, Math.round(_cw * _s));
+  gCanvas.height = Math.max(240, Math.round(_ch * _s));
   // Dokunmatik buton düzeni: dash → tek zıpla (▲), boss → ◄ ● ►
   const gtL=document.getElementById('gt-left'), gtR=document.getElementById('gt-right'), gtA=document.getElementById('gt-act');
   if(activeGame==='dash'){
