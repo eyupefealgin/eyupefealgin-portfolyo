@@ -827,23 +827,40 @@ function chatSetNick(n){
   chatJoin();
 }
 
+// Hata bir ağ/erişim hatası mı? (sunucu uykuda / internet yok / CORS)
+function isNetErr(err){
+  const m = (((err && (err.message||err.msg)) || String(err||''))).toLowerCase();
+  return m.includes('failed to fetch') || m.includes('networkerror') ||
+         m.includes('load failed') || m.includes('fetch') || m.includes('network');
+}
+// Sunucuya ulaşılamadığında temiz, korkutucu olmayan mesaj
+function chatOffline(err){
+  empty();
+  appendLine(`  ${h('Sohbet sunucusu şu an uykuda veya erişilemiyor.','c-amber')}`);
+  appendLine(`  ${h('Sitenin geri kalanı sorunsuz çalışıyor — biraz sonra tekrar dene.','c-muted')}`);
+  if(!isNetErr(err)) appendLine(`  ${h('(ayrıntı: '+((err&&err.message)||err)+')','c-dim')}`);
+  chatState = 'off';
+  input.placeholder = "komut gir... ('help' ile başla)";
+  scrollBottom();
+}
+
 async function chatJoin(){
   chatState = 'on';
   const supa = getSupa();
   if(chatChannel){ try{ supa.removeChannel(chatChannel); }catch(e){} chatChannel=null; }
   empty();
   appendLine(`  ${h('╔══ CANLI SOHBET ODASI ══╗','c-cyan')}`);
-  appendLine(`  ${h('Bağlandın:','c-muted')} ${h('@'+chatNick,'c-green')}   ${h('· çıkış: /exit','c-muted')}`);
-  appendLine(`  ${h('─────────────────────────────','c-dim')}`);
+  // Önce sunucuya ulaşmayı dene — ulaşamazsak "Bağlandın" demeden düzgün mesaj ver
   let data = [];
   try {
     const res = await supa.from('messages').select('*').order('id',{ascending:true}).limit(40);
     if(res.error) throw res.error;
     data = res.data || [];
   } catch(err){
-    appendLine(`  ${h('Bağlantı hatası: '+(err.message||err),'c-red')}`);
-    chatState='off'; scrollBottom(); return;
+    chatOffline(err); return;
   }
+  appendLine(`  ${h('Bağlandın:','c-muted')} ${h('@'+chatNick,'c-green')}   ${h('· çıkış: /exit','c-muted')}`);
+  appendLine(`  ${h('─────────────────────────────','c-dim')}`);
   if(data.length===0) appendLine(`  ${h('(henüz mesaj yok — ilk mesajı sen yaz!)','c-muted')}`);
   data.forEach(chatRender);
   chatChannel = supa.channel('room-'+Date.now())
@@ -879,7 +896,12 @@ async function chatSend(text){
     const { error } = await getSupa().from('messages').insert({ nick: chatNick, body });
     if(error) throw error;
   } catch(err){
-    appendLine(`  ${h('Gönderilemedi: '+(err.message||err),'c-red')}`); scrollBottom();
+    if(isNetErr(err)){
+      appendLine(`  ${h('Mesaj gitmedi — sohbet sunucusuna ulaşılamıyor. Biraz sonra tekrar dene.','c-amber')}`);
+    } else {
+      appendLine(`  ${h('Gönderilemedi: '+(err.message||err),'c-red')}`);
+    }
+    scrollBottom();
   }
 }
 
