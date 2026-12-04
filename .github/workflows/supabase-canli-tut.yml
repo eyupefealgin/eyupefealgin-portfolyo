@@ -1,0 +1,32 @@
+name: Supabase canlı tut
+
+# Supabase ücretsiz planı 7 gün hareketsiz kalan projeleri duraklatıyor ve
+# portfolyodaki sohbet odası çalışmıyor. Bu iş 3 günde bir demo veritabanına küçük bir okuma
+# isteği atar. Proje duraklatılmışsa iş başarısız olur ve GitHub e-posta ile haber verir.
+
+on:
+  schedule:
+    - cron: "23 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Demo veritabanına istek at
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" index.html | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" index.html | head -1)
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/messages?select=id&limit=1")
+          echo "Supabase yanıtı: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Demo veritabanı yanıt vermiyor (HTTP $code). Supabase panelinden projeyi kontrol et (Paused ise Restore)."
+            exit 1
+          fi
